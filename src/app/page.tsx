@@ -8,19 +8,36 @@ export default function VotacionPage() {
   const [participantes, setParticipantes] = useState<any[]>([])
   const [votos, setVotos] = useState<{ [key: number]: string | null }>({ 1: null, 2: null, 3: null })
   const [yaVoto, setYaVoto] = useState(false)
+  const [votacionCerrada, setVotacionCerrada] = useState(false)
   const [enviando, setEnviando] = useState(false)
 
   useEffect(() => {
     const cargarDatos = async () => {
-      const { data: partData } = await supabase.from('evento_participantes').select('*')
-      if (partData) setParticipantes(partData)
+  const { data: estadoData } = await supabase
+    .from('evento_estado_votacion')
+    .select('cerrada')
+    .eq('id', 1)
+    .single()
 
-      if (localStorage.getItem('voto_registrado')) setYaVoto(true)
-    }
+  if (estadoData?.cerrada) {
+    setVotacionCerrada(true)
+  }
+
+  const { data: partData } = await supabase
+    .from('evento_participantes')
+    .select('*')
+    .eq('votable', true)
+    .order('orden', { ascending: true })
+
+  if (partData) setParticipantes(partData)
+
+  if (localStorage.getItem('voto_registrado')) setYaVoto(true)
+}
     cargarDatos()
   }, [])
 
   const handleSelect = (id: string) => {
+    if (votacionCerrada) return
     if (votos[1] === id) return setVotos({ ...votos, 1: null })
     if (votos[2] === id) return setVotos({ ...votos, 2: null })
     if (votos[3] === id) return setVotos({ ...votos, 3: null })
@@ -37,6 +54,7 @@ export default function VotacionPage() {
   }
 
   const enviarVoto = async () => {
+    if (votacionCerrada) return
     setEnviando(true)
     let deviceId = localStorage.getItem('device_id')
     if (!deviceId) {
@@ -62,6 +80,25 @@ export default function VotacionPage() {
 
   const listosParaVotar = votos[1] && votos[2] && votos[3]
 
+  if (votacionCerrada) {
+    return (
+      <div className="min-h-screen bg-white text-black flex flex-col items-center justify-center p-6 font-sans relative">
+        <img 
+          src="/pole_kitty_fondo.jpg" 
+          alt="Orejitas de fondo" 
+          className="fixed bottom-0 sm:-bottom-10 left-1/2 -translate-x-1/2 w-[200%] sm:w-[150vw] max-w-[1000px] -z-10 mix-blend-multiply pointer-events-none"
+        />
+        <div className="bg-white p-8 rounded-none border-4 border-black text-center shadow-[8px_8px_0px_0px_rgba(0,0,0,1)] relative z-10 max-w-md w-full">
+          <h1 className="text-2xl sm:text-3xl font-black mb-4 uppercase">Votación Cerrada</h1>
+          <p className="text-neutral-600 font-bold mb-6">La votación de la Muestra Anual ya finalizó.</p>
+          <Link href="/admin" className="text-xs uppercase font-black underline tracking-widest text-black">
+            Ver resultados
+          </Link>
+        </div>
+      </div>
+    )
+  }
+
   if (yaVoto) {
     return (
       <div className="min-h-screen bg-white text-black flex flex-col items-center justify-center p-6 font-sans relative">
@@ -83,15 +120,12 @@ export default function VotacionPage() {
 
   return (
     <div className="min-h-screen bg-white text-black flex flex-col items-center p-6 font-sans relative overflow-hidden z-0">
-      
-      {/* FONDO: Orejitas */}
       <img 
         src="/pole_kitty_fondo.jpg" 
         alt="Orejitas de fondo" 
         className="fixed bottom-0 sm:-bottom-10 left-1/2 -translate-x-1/2 w-[200%] sm:w-[150vw] max-w-[1000px] -z-10 mix-blend-multiply pointer-events-none"
       />
 
-      {/* Botón flotante para ir a resultados */}
       <div className="absolute top-4 right-4 z-30">
         <Link href="/admin">
           <span className="text-[10px] font-black uppercase tracking-widest border border-black px-3 py-1 bg-white hover:bg-black hover:text-white transition-colors shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]">
@@ -101,8 +135,6 @@ export default function VotacionPage() {
       </div>
 
       <div className="w-full max-w-md mt-8 relative z-10 pb-16">
-        
-        {/* LOGO */}
         <div className="mb-8 flex justify-center">
           <img 
             src="/logo-Polekitty.png" 

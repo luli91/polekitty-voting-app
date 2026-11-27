@@ -1,20 +1,58 @@
 "use client"
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { supabase } from "@/lib/supabase"
 import confetti from 'canvas-confetti'
 import Link from 'next/link'
 
+const limpiarNumeroPasada = (nombre: string = '') =>
+  nombre.replace(/^\d+\s*-\s*/, '')
+
 export default function AdminResultados() {
   const [resultados, setResultados] = useState<any[]>([])
   const [ganadoraAnunciada, setGanadoraAnunciada] = useState<any>(null)
-  const [eventoTerminado, setEventoTerminado] = useState(false)
+  const [votacionCerrada, setVotacionCerrada] = useState(false)
+  const festejoYaDisparadoRef = useRef(false)
 
-  // FECHA DE CIERRE DEL EVENTO (Modificá esto cuando Flor te confirme la hora exacta del final)
-  const FECHA_FIN_EVENTO = new Date('2026-11-30T02:00:00')
+  const dispararConfeti = () => {
+    const duration = 5 * 1000
+    const animationEnd = Date.now() + duration
 
-  const cargarResultados = async () => {
-    // Como quitamos las categorías, traemos todos los participantes y votos directamente
-    const { data: participantes } = await supabase.from('evento_participantes').select('*')
+    const interval: any = setInterval(() => {
+      const timeLeft = animationEnd - Date.now()
+      if (timeLeft <= 0) {
+        return clearInterval(interval)
+      }
+      const particleCount = 50 * (timeLeft / duration)
+      confetti({
+        particleCount,
+        spread: 100,
+        origin: { y: 0.6 },
+        colors: ['#000000', '#ffffff', '#737373', '#d4d4d4']
+      })
+    }, 250)
+  }
+
+  const cargarTodo = async () => {
+    const { data: estadoData } = await supabase
+      .from('evento_estado_votacion')
+      .select('cerrada')
+      .eq('id', 1)
+      .single()
+
+    const estaCerrada = Boolean(estadoData?.cerrada)
+    setVotacionCerrada(estaCerrada)
+
+    if (!estaCerrada) {
+      festejoYaDisparadoRef.current = false
+      setGanadoraAnunciada(null)
+    }
+
+    const { data: participantes } = await supabase
+      .from('evento_participantes')
+      .select('*')
+      .eq('votable', true)
+      .order('orden', { ascending: true })
+
     const { data: votos } = await supabase.from('evento_votos').select('*')
 
     if (participantes && votos) {
@@ -30,73 +68,54 @@ export default function AdminResultados() {
       calculos.sort((a: any, b: any) => b.total - a.total)
       setResultados(calculos)
 
-      // Verificamos si ya pasó la hora de finalización del evento
-      const ahora = new Date()
-      if (ahora >= FECHA_FIN_EVENTO && calculos.length > 0) {
-        setEventoTerminado(true)
+      if (estaCerrada && calculos.length > 0 && calculos[0].total > 0 && !festejoYaDisparadoRef.current) {
+        festejoYaDisparadoRef.current = true
+        setGanadoraAnunciada(calculos[0])
+        dispararConfeti()
       }
     }
   }
 
   useEffect(() => {
-    cargarResultados()
+    cargarTodo()
 
-    const channel = supabase
+    const channelVotos = supabase
       .channel('votos_realtime')
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'evento_votos' }, () => {
-        cargarResultados()
+        cargarTodo()
       })
       .subscribe()
 
-    return () => { supabase.removeChannel(channel) }
-  }, [])
+    const channelEstado = supabase
+      .channel('estado_votacion_realtime')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'evento_estado_votacion' }, () => {
+        cargarTodo()
+      })
+      .subscribe()
 
-  // Disparar confeti automáticamente cuando el evento finaliza y hay resultados
-  useEffect(() => {
-    if (eventoTerminado && resultados.length > 0 && !ganadoraAnunciada) {
-      const ganadora = resultados[0]
-      setGanadoraAnunciada(ganadora)
-
-      const duration = 5 * 1000;
-      const animationEnd = Date.now() + duration;
-
-      const interval: any = setInterval(() => {
-        const timeLeft = animationEnd - Date.now();
-        if (timeLeft <= 0) {
-          return clearInterval(interval);
-        }
-        const particleCount = 50 * (timeLeft / duration);
-        confetti({
-          particleCount,
-          spread: 100,
-          origin: { y: 0.6 },
-          colors: ['#000000', '#ffffff', '#737373', '#d4d4d4']
-        });
-      }, 250);
+    return () => {
+      supabase.removeChannel(channelVotos)
+      supabase.removeChannel(channelEstado)
     }
-  }, [eventoTerminado, resultados])
+  }, [])
 
   return (
     <div className="min-h-screen bg-white text-black p-6 md:p-12 font-sans flex flex-col items-center relative overflow-hidden z-0">
-      
-      {/* FONDO: Orejitas fijas */}
       <img 
         src="/pole_kitty_fondo.jpg" 
         alt="Orejitas de fondo" 
         className="fixed top-[40vh] sm:top-[45vh] left-1/2 -translate-x-1/2 w-[220%] sm:w-[120vw] max-w-[1200px] -z-10 mix-blend-multiply pointer-events-none"
       />
 
-      {/* PANTALLA GIGANTE DE GANADORA (MODAL DE FESTEJO SIN FOTOS) */}
       {ganadoraAnunciada && (
         <div className="fixed inset-0 bg-white/95 backdrop-blur-md z-50 flex flex-col items-center justify-center p-6 text-center animate-fade-in">
           <div className="bg-white border-8 border-black p-8 sm:p-12 shadow-[16px_16px_0px_0px_rgba(0,0,0,1)] max-w-lg w-full relative">
-            
             <span className="bg-black text-white text-sm font-black uppercase px-4 py-2 tracking-[0.3em] inline-block mb-6 shadow-[4px_4px_0px_0px_rgba(150,150,150,1)]">
               ¡GANADORA DE LA MUESTRA! 
             </span>
 
             <h2 className="text-4xl sm:text-5xl font-black uppercase tracking-tight mb-4">
-              {ganadoraAnunciada.nombre}
+              {limpiarNumeroPasada(ganadoraAnunciada.nombre)}
             </h2>
             <p className="text-neutral-500 font-bold uppercase tracking-widest text-sm mb-8">
               Total de votos: {ganadoraAnunciada.total} 
@@ -113,8 +132,6 @@ export default function AdminResultados() {
       )}
 
       <div className="w-full max-w-3xl relative z-10">
-        
-        {/* LOGO */}
         <div className="mb-6 flex justify-center">
           <img 
             src="/logo-Polekitty.png" 
@@ -123,7 +140,6 @@ export default function AdminResultados() {
           />
         </div>
 
-        {/* TARJETA DE RESULTADOS */}
         <div className="bg-white p-6 sm:p-8 rounded-none border-4 border-black shadow-[8px_8px_0px_0px_rgba(0,0,0,1)]">
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-8 pb-4 border-b-4 border-black gap-4">
             <div>
@@ -134,10 +150,10 @@ export default function AdminResultados() {
                 Muestra Anual - Mejor Performance
               </h1>
               <span className="bg-black text-white font-bold text-xs px-3 py-1 uppercase mt-2 inline-block">
-                {eventoTerminado ? 'Evento Finalizado' : 'Votación en Curso'}
+                {votacionCerrada ? 'Votación Cerrada' : 'Votación Abierta'}
               </span>
             </div>
-            
+
             <Link 
               href="/"
               className="text-xs font-black uppercase underline tracking-wider"
@@ -160,7 +176,7 @@ export default function AdminResultados() {
               </thead>
               <tbody>
                 {resultados.map((r, index) => {
-                  const isFirst = index === 0 && r.total > 0;
+                  const isFirst = index === 0 && r.total > 0
 
                   return (
                     <tr 
@@ -177,7 +193,7 @@ export default function AdminResultados() {
                         </div>
                       </td>
                       <td className="px-4 py-4 border-r-2 border-black font-black uppercase tracking-wide">
-                        {r.nombre}
+                        {limpiarNumeroPasada(r.nombre)}
                       </td>
                       <td className="px-4 py-4 text-center border-r-2 border-black font-bold">{r.pos1}</td>
                       <td className="px-4 py-4 text-center border-r-2 border-black font-bold">{r.pos2}</td>
@@ -190,7 +206,6 @@ export default function AdminResultados() {
             </table>
           </div>
         </div>
-
       </div>
     </div>
   )
