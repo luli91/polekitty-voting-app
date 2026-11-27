@@ -91,7 +91,7 @@ export default function VotacionPage() {
         <div className="bg-white p-8 rounded-none border-4 border-black text-center shadow-[8px_8px_0px_0px_rgba(0,0,0,1)] relative z-10 max-w-md w-full">
           <h1 className="text-2xl sm:text-3xl font-black mb-4 uppercase">Votación Cerrada</h1>
           <p className="text-neutral-600 font-bold mb-6">La votación de la Muestra Anual ya finalizó.</p>
-          <Link href="/admin" className="text-xs uppercase font-black underline tracking-widest text-black">
+          <Link href="/resultados" className="text-xs uppercase font-black underline tracking-widest text-black">
             Ver resultados
           </Link>
         </div>
@@ -110,7 +110,7 @@ export default function VotacionPage() {
         <div className="bg-white p-8 rounded-none border-4 border-black text-center shadow-[8px_8px_0px_0px_rgba(0,0,0,1)] relative z-10">
           <h1 className="text-3xl font-black mb-4 uppercase">¡Voto Registrado!</h1>
           <p className="text-neutral-600 font-bold mb-6">Gracias por apoyar a las competidoras.</p>
-          <Link href="/admin" className="text-xs uppercase font-black underline tracking-widest text-black">
+          <Link href="/resultados" className="text-xs uppercase font-black underline tracking-widest text-black">
             Ver resultados en vivo
           </Link>
         </div>
@@ -127,7 +127,7 @@ export default function VotacionPage() {
       />
 
       <div className="absolute top-4 right-4 z-30">
-        <Link href="/admin">
+        <Link href="/resultados">
           <span className="text-[10px] font-black uppercase tracking-widest border border-black px-3 py-1 bg-white hover:bg-black hover:text-white transition-colors shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]">
             Resultados en vivo
           </span>

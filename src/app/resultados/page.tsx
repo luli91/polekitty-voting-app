@@ -11,6 +11,7 @@ export default function AdminResultados() {
   const [resultados, setResultados] = useState<any[]>([])
   const [ganadoraAnunciada, setGanadoraAnunciada] = useState<any>(null)
   const [votacionCerrada, setVotacionCerrada] = useState(false)
+  const [empatadas, setEmpatadas] = useState<any[]>([])
   const festejoYaDisparadoRef = useRef(false)
 
   const dispararConfeti = () => {
@@ -60,17 +61,37 @@ export default function AdminResultados() {
         const votosPos1 = votos.filter((v: any) => v.puesto_1_id === p.id).length
         const votosPos2 = votos.filter((v: any) => v.puesto_2_id === p.id).length
         const votosPos3 = votos.filter((v: any) => v.puesto_3_id === p.id).length
-        const total = votosPos1 + votosPos2 + votosPos3
+        const totalVotos = votosPos1 + votosPos2 + votosPos3
 
-        return { ...p, pos1: votosPos1, pos2: votosPos2, pos3: votosPos3, total }
+        return { ...p, pos1: votosPos1, pos2: votosPos2, pos3: votosPos3, totalVotos }
       })
 
-      calculos.sort((a: any, b: any) => b.total - a.total)
+      // Orden principal: más 1º puestos -> más 2º puestos -> más 3º puestos -> orden de pasada
+      calculos.sort((a: any, b: any) => {
+        if (b.pos1 !== a.pos1) return b.pos1 - a.pos1
+        if (b.pos2 !== a.pos2) return b.pos2 - a.pos2
+        if (b.pos3 !== a.pos3) return b.pos3 - a.pos3
+        return (a.orden ?? 999) - (b.orden ?? 999)
+      })
+
       setResultados(calculos)
 
-      if (estaCerrada && calculos.length > 0 && calculos[0].total > 0 && !festejoYaDisparadoRef.current) {
+      const puntera = calculos[0]
+      let grupoEmpatado: any[] = []
+      if (puntera && puntera.totalVotos > 0) {
+        grupoEmpatado = calculos.filter(
+          (item: any) =>
+            item.totalVotos > 0 &&
+            item.pos1 === puntera.pos1 &&
+            item.pos2 === puntera.pos2 &&
+            item.pos3 === puntera.pos3
+        )
+      }
+      setEmpatadas(grupoEmpatado.length > 1 ? grupoEmpatado : [])
+
+      if (estaCerrada && puntera && puntera.totalVotos > 0 && !festejoYaDisparadoRef.current) {
         festejoYaDisparadoRef.current = true
-        setGanadoraAnunciada(calculos[0])
+        setGanadoraAnunciada(puntera)
         dispararConfeti()
       }
     }
@@ -109,16 +130,30 @@ export default function AdminResultados() {
 
       {ganadoraAnunciada && (
         <div className="fixed inset-0 bg-white/95 backdrop-blur-md z-50 flex flex-col items-center justify-center p-6 text-center animate-fade-in">
-          <div className="bg-white border-8 border-black p-8 sm:p-12 shadow-[16px_16px_0px_0px_rgba(0,0,0,1)] max-w-lg w-full relative">
+          <div className="bg-white border-8 border-black p-8 sm:p-12 shadow-[16px_16px_0px_0px_rgba(0,0,0,1)] max-w-xl w-full relative">
             <span className="bg-black text-white text-sm font-black uppercase px-4 py-2 tracking-[0.3em] inline-block mb-6 shadow-[4px_4px_0px_0px_rgba(150,150,150,1)]">
-              ¡GANADORA DE LA MUESTRA! 
+              {empatadas.length > 1 ? '¡EMPATE EN LA MUESTRA!' : '¡GANADORA DE LA MUESTRA!'}
             </span>
 
-            <h2 className="text-4xl sm:text-5xl font-black uppercase tracking-tight mb-4">
-              {limpiarNumeroPasada(ganadoraAnunciada.nombre)}
-            </h2>
+            {empatadas.length > 1 ? (
+              <div className="flex flex-col sm:flex-row flex-wrap items-center justify-center gap-4 sm:gap-8 my-6">
+                {empatadas.map((e: any) => (
+                  <div
+                    key={e.id}
+                    className="border-4 border-black bg-neutral-100 px-5 py-3 text-2xl sm:text-3xl font-black uppercase tracking-tight"
+                  >
+                    {limpiarNumeroPasada(e.nombre)}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <h2 className="text-3xl sm:text-5xl font-black uppercase tracking-tight mb-4">
+                {limpiarNumeroPasada(ganadoraAnunciada.nombre)}
+              </h2>
+            )}
+
             <p className="text-neutral-500 font-bold uppercase tracking-widest text-sm mb-8">
-              Total de votos: {ganadoraAnunciada.total} 
+              1º: {ganadoraAnunciada.pos1} · 2º: {ganadoraAnunciada.pos2} · 3º: {ganadoraAnunciada.pos3}
             </p>
 
             <button 
@@ -162,6 +197,22 @@ export default function AdminResultados() {
             </Link>
           </div>
 
+          {empatadas.length > 1 && (
+            <div className="mb-6 p-4 border-2 border-black bg-neutral-100 text-xs font-black uppercase tracking-wider">
+              <div className="mb-2">Empate entre:</div>
+              <div className="flex flex-col sm:flex-row flex-wrap gap-3 sm:gap-6">
+                {empatadas.map((e: any) => (
+                  <span
+                    key={e.id}
+                    className="border-2 border-black bg-white px-3 py-1.5"
+                  >
+                    {limpiarNumeroPasada(e.nombre)}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+
           <div className="overflow-x-auto">
             <table className="w-full text-sm text-left border-collapse">
               <thead>
@@ -170,13 +221,12 @@ export default function AdminResultados() {
                   <th className="px-4 py-3 border-r-2 border-black">Participante</th>
                   <th className="px-4 py-3 text-center border-r-2 border-black">1º Puesto</th>
                   <th className="px-4 py-3 text-center border-r-2 border-black">2º Puesto</th>
-                  <th className="px-4 py-3 text-center border-r-2 border-black">3º Puesto</th>
-                  <th className="px-4 py-3 text-center">Total</th>
+                  <th className="px-4 py-3 text-center">3º Puesto</th>
                 </tr>
               </thead>
               <tbody>
                 {resultados.map((r, index) => {
-                  const isFirst = index === 0 && r.total > 0
+                  const isFirst = index === 0 && r.totalVotos > 0
 
                   return (
                     <tr 
@@ -186,7 +236,7 @@ export default function AdminResultados() {
                       }`}
                     >
                       <td className="px-4 py-4 border-r-2 border-black font-black">
-                        <div className={`w-7 h-7 rounded-none flex items-center justify-center text-xs font-black border-2 ${
+                        <div className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-black border-2 ${
                           isFirst ? 'bg-white text-black border-white' : 'bg-black text-white border-black'
                         }`}>
                           {index + 1}
@@ -197,8 +247,7 @@ export default function AdminResultados() {
                       </td>
                       <td className="px-4 py-4 text-center border-r-2 border-black font-bold">{r.pos1}</td>
                       <td className="px-4 py-4 text-center border-r-2 border-black font-bold">{r.pos2}</td>
-                      <td className="px-4 py-4 text-center border-r-2 border-black font-bold">{r.pos3}</td>
-                      <td className="px-4 py-4 text-center font-black text-base">{r.total}</td>
+                      <td className="px-4 py-4 text-center font-bold">{r.pos3}</td>
                     </tr>
                   )
                 })}

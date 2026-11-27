@@ -11,7 +11,7 @@ Sistema web interactivo desarrollado para la votación en vivo de competencias y
 ## ✨ Características Principales
 - **Votación de Top 3:** Selección ordenada de las competidoras con restricción de un voto por dispositivo.
 - **Sincronización en Tiempo Real:** Actualización automática de la tabla de posiciones en el panel de administración a medida que ingresan los votos.
-- **Panel de Administrador (`/admin`):** Visualización de resultados en vivo, diseño adaptado para proyectores y botón de anuncios con pantalla gigante de campeona.
+- **Panel de Resultados (`/resultados`):** Visualización de resultados en vivo, diseño adaptado para proyectores y botón de anuncios con pantalla gigante de campeona.
 - **Identidad Visual Personalizada:** Fondos estilizados y soporte para fotografías individuales de las participantes.
 
 ## ⚙️ Configuración y Despliegue
